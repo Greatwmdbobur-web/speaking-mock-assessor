@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Speaking Mock Assessor",
+  title: "AIspeak.uz",
   description: "Practise the IELTS and CEFR Multilevel speaking tests and get AI feedback.",
 };
 
@@ -11,7 +11,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="en">
       <body>
         <header className="site no-print">
-          <a href="/">🎙️ Speaking Mock Assessor</a>
+          <a href="/">🎙️ AIspeak.uz</a>
         </header>
         <main>{children}</main>
       </body>

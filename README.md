@@ -1,4 +1,4 @@
-# Speaking Mock Assessor
+# AIspeak.uz: Speaking Mock Assessor
 
 A web app for practising the **IELTS Speaking** test and the **CEFR Multilevel Speaking** exam (Uzbekistan). It runs a full mock test with real exam timing, records each answer, transcribes it, and uses Claude (`claude-opus-5-5`) to score it against the speaking criteria with written feedback.
 
@@ -83,5 +83,7 @@ lib/
 - `npm test` runs the scoring unit tests.
 
 ## Deploying
+
+Domenni ulash bo'yicha o'zbekcha qo'llanma: [DOMAIN_UZ.md](DOMAIN_UZ.md).
 
 The app is a standard Next.js app and deploys to Vercel or any Node host. Set `ANTHROPIC_API_KEY` in the host's environment. Scoring can take a minute or two, so the assess route sets `maxDuration = 300`; on Vercel that needs a plan that allows it.
