@@ -6,6 +6,7 @@
 <title>AIspeak.uz</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm exam room, encouraging but exact
    IDEA: an examiner's score sheet and a cue card
@@ -61,10 +62,36 @@ details summary{cursor:pointer;color:var(--blue);font-weight:600}
 .uz{background:var(--zone);border-radius:10px;padding:12px 14px}
 @media(max-width:600px){.pics,.lists,.fix{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.live-dot{animation:none}.ring .fg{transition:none}}
+
+/* AIspeak theme: Samarkand tilework meets an English printed primer */
+:root{color-scheme:light dark;--bg:light-dark(#f7f1e3,#0d1530);--sheet:light-dark(#fffaf0,#141e40);--ink:light-dark(#1b1f33,#efe8d6);--muted:light-dark(#5f5a4e,#b3ad9c);--line:light-dark(#e3d6b8,#2a3765);--blue:light-dark(#1d3a8a,#7fa3ff);--zone:light-dark(#eaf3f2,#18264f);--red:#c8102e;--green:#1f8a6c;--gold:#d6a23a;--teal:#1aa3a3}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+body{background:var(--bg);background-image:radial-gradient(light-dark(#efe4c8,#16224a) 1px,transparent 1px);background-size:22px 22px}
+h1,h2,h3,.exam b,.big,.score,.cue .q,.ring text{font-family:"Cormorant Garamond","Space Grotesk",Georgia,serif!important;letter-spacing:.2px}
+h1{font-weight:700}
+.strip{position:relative;background:#1d3a8a url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><g fill='none' stroke='%23e9c46a' stroke-width='1.4' opacity='.55'><path d='M40 8l9 22 22 9-22 9-9 22-9-22-22-9 22-9z'/><path d='M40 18l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' stroke='%2366d1c9'/><rect x='28' y='28' width='24' height='24' transform='rotate(45 40 40)' stroke='%23ffffff' opacity='.5'/><circle cx='0' cy='0' r='10'/><circle cx='80' cy='0' r='10'/><circle cx='0' cy='80' r='10'/><circle cx='80' cy='80' r='10'/></g></svg>");background-size:80px 80px;color:#fff;padding:22px max(5vw,16px) 26px;font-family:"Cormorant Garamond",Georgia,serif;font-weight:700;border-bottom:0}
+.strip::after{content:"";position:absolute;left:0;right:0;bottom:-7px;height:14px;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='48' height='14' viewBox='0 0 48 14'><path d='M0 7l6-6 6 6-6 6zM12 7l6-6 6 6-6 6z' fill='%23d6a23a'/><path d='M24 7l6-6 6 6-6 6zM36 7l6-6 6 6-6 6z' fill='%231aa3a3'/><path d='M6 7l3-3 3 3-3 3zM30 7l3-3 3 3-3 3z' fill='%23c8102e'/></svg>");background-size:48px 14px}
+.strip .brand{font-size:30px;line-height:1}.strip .brand span{color:#e9c46a}.strip .tag{display:block;font:500 14px Inter,sans-serif;opacity:.9;margin-top:4px}
+main{padding-top:34px}
+.card{border-radius:4px 22px 4px 22px;border:1px solid var(--line);box-shadow:0 1px 0 light-dark(#e9dcbc,#0a1028)}
+button.go{background:var(--blue);border-color:var(--blue);border-radius:4px 14px 4px 14px}
+button{border-radius:4px 14px 4px 14px}
+.exam{position:relative;overflow:hidden;padding-right:96px!important}
+.exam::before{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;background:#1d3a8a url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='80' height='80' viewBox='0 0 80 80'><g fill='none' stroke='%23e9c46a' stroke-width='1.4' opacity='.55'><path d='M40 8l9 22 22 9-22 9-9 22-9-22-22-9 22-9z'/><path d='M40 18l6 16 16 6-16 6-6 16-6-16-16-6 16-6z' stroke='%2366d1c9'/><rect x='28' y='28' width='24' height='24' transform='rotate(45 40 40)' stroke='%23ffffff' opacity='.5'/><circle cx='0' cy='0' r='10'/><circle cx='80' cy='0' r='10'/><circle cx='0' cy='80' r='10'/><circle cx='80' cy='80' r='10'/></g></svg>");background-size:55px 55px;border-radius:50%;opacity:.9}
+.exam[data-x=cefr]::before{background-color:#1aa3a3}
+.cue{background:var(--zone);border-left:5px solid var(--teal);border-radius:4px 16px 4px 16px}
+.ring .fg{stroke:var(--teal)}.ring.live .fg{stroke:var(--red)}
+.big{color:var(--blue)}
+.bar i{background:linear-gradient(90deg,var(--teal),var(--blue))}
+.uz{background:light-dark(#fbf1d6,#2a2a1c);border-left:4px solid var(--gold)}
+.lists>div,.pic{border-radius:4px 14px 4px 14px}
+.crest{display:flex;gap:10px;align-items:center;font:600 13px Inter,sans-serif;color:var(--muted)}
+.crest i{display:inline-block;width:28px;height:4px;background:linear-gradient(90deg,#1aa3a3 0 33%,#fff 33% 66%,#2fa84f 66%)}
+.crest b{display:inline-block;width:28px;height:4px;background:linear-gradient(90deg,#012169 0 33%,#c8102e 33% 66%,#012169 66%)}
 </style>
 </head>
 <body>
-<div class="strip"><span style="font-size:20px">AIspeak<span style="opacity:.7">.uz</span></span> <span style="font-weight:500;opacity:.85;margin-left:8px">IELTS & CEFR speaking mock</span></div>
+<div class="strip"><span class="brand">AIspeak<span>.uz</span></span><span class="tag">IELTS &amp; CEFR speaking mock · Toshkentdan Londongacha</span></div>
 <main id="app"><div class="card"><h1>Loading…</h1></div></main>
 <script>
 // Standalone shim: browser speech recognition, browser voice, and Claude via the user's own API key.
@@ -302,7 +329,7 @@ function cue(s){
 function render(){
   const app=$("#app"), E=st.exam, err=st.error?`<p class="err">${esc(st.error)}</p>`:"";
   if(st.view==="home"){
-    app.innerHTML=`<div class="card"><h1>AIspeak.uz: practise your speaking test</h1><p class="muted">A full mock test with real exam timing. Speak your answers, then Claude scores fluency and coherence, vocabulary, grammar and pronunciation, with feedback on every answer.</p>
+    app.innerHTML=`<div class="card"><div class="crest"><i></i>O'zbekiston · United Kingdom<b></b></div><h1>Speak like a scholar of Samarkand, score like a Cambridge examiner</h1><p class="muted">A full mock test with real exam timing. Speak your answers, then Claude scores fluency and coherence, vocabulary, grammar and pronunciation, with feedback on every answer.</p>
     ${st.dict?"":`<p class="small muted">Speech recognition isn't available in this browser, so you'll type your answers. For speaking, open this site in Chrome or Edge.</p>`}</div>
     <div class="exams"><button class="exam card" data-x="ielts"><b>IELTS Speaking</b><span class="muted">Part 1 interview, Part 2 cue card, Part 3 discussion. Bands 0 to 9.</span><span style="color:var(--blue)">Start IELTS mock →</span></button>
     <button class="exam card" data-x="cefr"><b>CEFR Multilevel Speaking</b><span class="muted">Parts 1.1, 1.2, 2 and 3, from A2 to C1. Score 0 to 75 and a CEFR level.</span><span style="color:var(--blue)">Start CEFR mock →</span></button></div>
