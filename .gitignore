@@ -221,3 +221,8 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+.next/
+next-env.d.ts
+*.tsbuildinfo
+node_modules/
+.env.local
