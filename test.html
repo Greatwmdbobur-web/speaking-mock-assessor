@@ -76,12 +76,6 @@ window.claude={use:async n=>{
     rec.onend=()=>{if(on)try{rec.start()}catch(_){}};on=true;rec.start();return Promise.resolve();},
    stop(){on=false;return new Promise(r=>{if(!rec)return r();const t=setTimeout(r,1500);rec.onend=()=>{clearTimeout(t);r()};try{rec.stop()}catch(_){r()}});}};}
  if(n==="tts"){if(!("speechSynthesis" in window))return null;return{speak(t){return new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang="en-GB";u.rate=.95;u.onend=res;speechSynthesis.cancel();speechSynthesis.speak(u);});}};}
- if(n==="sample"){const call=async p=>{let key=null;try{key=localStorage.getItem("aispeak_key")}catch(_){}if(!key)throw{code:"no_key"};
-   const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
-    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:16000,thinking:{type:"adaptive"},output_config:{effort:"medium"},messages:[{role:"user",content:p}]})});
-   if(r.status===401||r.status===403)throw{code:"bad_key"};if(r.status===429)throw{code:"rate_limited"};if(!r.ok)throw{code:"http"};
-   const d=await r.json();return{text:(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("")};};
-  const f=p=>call(p);f.json=async p=>{const t=(await call(p)).text;return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));};return f;}
  return null;}};
 </script>
 <script>
@@ -248,7 +242,6 @@ async function finishAnswer(){
 function speakQ(){ const s=st.steps[st.i]; if(st.tts) st.tts.speak(stepText(s).replace(/\n/g,". "),{language:"en"}).catch(()=>{}); }
 
 async function score(){
-  if(!st.sample){ st.error="Scoring needs Claude, which isn't available in this view. Open the page on claude.ai."; render(); return; }
   document.querySelectorAll("textarea[data-i]").forEach(t=>st.answers[+t.dataset.i].text=t.value);
   st.view="scoring"; st.error=""; render();
   const isI=st.exam==="ielts", scale=isI?"whole band 0-9":"integer 0-75";
@@ -271,6 +264,13 @@ Return ONLY a JSON object, no markdown, with exactly these keys:
 "summary_uz":"the same summary in Uzbek (Latin script)",
 "answers":[{"id":<answer id>,"comment":"1-2 sentences","corrections":[{"original":"...","corrected":"...","note":"..."}] (max 3, may be empty),"better":"short model rewrite one level higher"}] (one per answer),
 "next_steps":["...","...","..."]}`;
+  if(!st.sample){
+    const readable=prompt.replace(/Return ONLY a JSON[\s\S]*$/,"Write a clear report with headings: overall score and CEFR level; each of the four criteria with its score, strengths, weaknesses and tips; for each answer a short comment, up to 3 corrections and a better version; then three next steps. Finish with a short summary in Uzbek (Latin script).");
+    st.lastPrompt=readable;
+    window.open("https://claude.ai/new?q="+encodeURIComponent(readable),"_blank");
+    try{ navigator.clipboard.writeText(readable).catch(()=>{}); }catch(_){}
+    st.view="review"; st.handed=true; render(); return;
+  }
   try{
     let r;
     try{ r=await st.sample.json(prompt,{modelTier:"complex"}); }
@@ -336,14 +336,13 @@ function render(){
   if(st.view==="review"||st.view==="scoring"){
     const busy=st.view==="scoring";
     app.innerHTML=`<div class="card"><h1>Review your answers</h1><p class="muted">Fix only words the speech recognition got wrong. Changing your grammar here makes the score less accurate.</p>${err}
-      <div class="row"><button class="go" id="score" ${busy?"disabled":""}>${busy?"Scoring… this can take a minute":"Get my score"}</button></div></div>
+      <div class="row"><button class="go" id="score" ${busy?"disabled":""}>${busy?"Scoring… this can take a minute":(st.sample?"Get my score":"Claude'da baholash →")}</button></div></div>
       ${st.answers.map((a,k)=>`<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)} · spoke ${fmt(a.secs)} of ${fmt(a.s.speak)}</span><b>${esc(a.s.q)}</b><textarea rows="3" data-i="${k}" ${busy?"disabled":""} placeholder="Nothing recognised. Type what you said.">${esc(a.text)}</textarea></div>`).join("")}`;
-    if(st.needKey&&!busy){
-      $("#score").insertAdjacentHTML("afterend",`<div class="uz" style="display:grid;gap:10px;margin-top:6px"><b>Baholash uchun ikki yo'l bor</b>
-        <span><b>1. Bepul:</b> javoblaringiz va baholash ko'rsatmasini nusxalab, Claude.ai'ni ochamiz. U yerda Ctrl+V bosib yuboring, Claude to'liq baho va izoh yozib beradi.</span>
-        <div class="row"><button class="go" id="copyp">Nusxalash va Claude'ni ochish</button><span id="copied" class="small muted"></span></div>
-        <span><b>2. Avtomatik:</b> testni <a href="https://claude.ai/artifact/YVSdAQTmyTxTRTC3Z4G7Wh">Claude'dagi AIspeak versiyasida</a> topshirsangiz, ball va izoh shu zahoti chiqadi.</span></div>`);
-      $("#copyp").onclick=async()=>{try{await navigator.clipboard.writeText(st.lastPrompt);$("#copied").textContent="Nusxalandi!";}catch(_){$("#copied").textContent="Nusxalab bo'lmadi";}window.open("https://claude.ai/new","_blank");};
+    if(st.handed&&!busy){
+      $("#score").insertAdjacentHTML("afterend",`<div class="uz" style="display:grid;gap:8px;margin-top:6px"><b>Claude yangi oynada ochildi</b>
+        <span>Javoblaringiz u yerga yozib qo'yilgan. Faqat <b>yuborish</b> (↑) tugmasini bosing, Claude ball va izoh yozib beradi.</span>
+        <span class="small">Oyna ochilmagan bo'lsa yoki matn bo'sh bo'lsa: matn nusxalangan, claude.ai'da Ctrl+V bosing. <button id="again2">Qayta ochish</button></span></div>`);
+      $("#again2").onclick=()=>{window.open("https://claude.ai/new?q="+encodeURIComponent(st.lastPrompt),"_blank");navigator.clipboard&&navigator.clipboard.writeText(st.lastPrompt).catch(()=>{});};
     }
     if(!busy) $("#score").onclick=score; return;
   }
