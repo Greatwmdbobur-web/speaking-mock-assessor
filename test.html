@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AIspeak.uz</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm exam room, encouraging but exact
+   IDEA: an examiner's score sheet and a cue card
+   PICTURE: the live cue card with a big timer ring
+   COLOUR and TYPE: cobalt strip, white sheet, pale zones; Space Grotesk + Inter
+   LAYOUT: one column, card on top, controls under it, report as a score sheet */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fd,#0a0d18);--sheet:light-dark(#fff,#121728);--ink:light-dark(#111522,#e9ecf6);--muted:light-dark(#5b6275,#9aa2b8);--line:light-dark(#dfe3ef,#262d44);--blue:#1240e0;--zone:light-dark(#eef2ff,#18203a);--red:#d6336c;--green:#1f8a4c}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;margin:0;line-height:1.1;text-wrap:balance}
+h1{font-size:clamp(28px,4vw,40px)}h2{font-size:22px}h3{font-size:17px}
+p{margin:0}
+.strip{background:var(--blue);color:#fff;padding:14px max(5vw,16px);font-family:"Space Grotesk";font-weight:600}
+main{max-width:860px;margin:0 auto;padding:24px 16px 64px;display:grid;gap:16px}
+.card{background:var(--sheet);border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,26px);display:grid;gap:14px}
+.muted{color:var(--muted)}.small{font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.spread{justify-content:space-between}
+button{font:600 16px Inter,sans-serif;min-height:44px;padding:10px 18px;border-radius:10px;border:1px solid var(--line);background:var(--sheet);color:var(--ink);cursor:pointer}
+button.go{background:var(--blue);border-color:var(--blue);color:#fff}
+button.stop{background:var(--red);border-color:var(--red);color:#fff}
+button:disabled{opacity:.55;cursor:default}
+button:focus-visible,textarea:focus-visible{outline:3px solid #7d97ff;outline-offset:2px}
+textarea{width:100%;font:16px/1.5 Inter,sans-serif;padding:12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);resize:vertical}
+.exams{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.exam{text-align:left;display:grid;gap:10px;padding:22px;border-radius:14px;height:100%}
+.exam:hover{border-color:var(--blue)}
+.exam b{font:600 20px "Space Grotesk"}
+.cue{background:var(--zone);border-radius:12px;padding:18px;display:grid;gap:10px}
+.cue .q{font:600 clamp(19px,2.6vw,24px)/1.25 "Space Grotesk"}
+.cue ul{margin:0;padding-left:20px}
+.pics,.lists{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.pic{background:var(--sheet);border:1px solid var(--line);border-radius:10px;padding:12px;display:grid;gap:8px;text-align:center}
+.pic svg{width:100%;height:90px}.pic img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:8px;display:block}
+.lists>div{background:var(--sheet);border-radius:10px;padding:12px}
+.clock{display:flex;align-items:center;gap:14px}
+.ring{width:76px;height:76px;flex:none}
+.ring circle{fill:none;stroke-width:8}
+.ring .bg{stroke:var(--line)}.ring .fg{stroke:var(--blue);stroke-linecap:round;transition:stroke-dashoffset .25s linear}
+.ring.live .fg{stroke:var(--red)}
+.ring text{font:600 17px "Space Grotesk";fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.live-dot{color:var(--red);font-weight:600;animation:p 1.2s infinite}@keyframes p{50%{opacity:.35}}
+.transcript{background:var(--bg);border-radius:10px;padding:12px;min-height:72px;white-space:pre-wrap}
+.err{color:var(--red)}
+.big{font:700 clamp(44px,8vw,64px)/1 "Space Grotesk";color:var(--blue)}
+.crit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:16px}
+.bar{height:8px;background:var(--line);border-radius:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--blue)}
+.score{font:700 24px "Space Grotesk";white-space:nowrap}
+.fix{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:15px}
+.fix .w{color:var(--red);text-decoration:line-through}.fix .r{color:var(--green)}.fix .n{grid-column:1/-1;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--line)}
+blockquote{margin:0;padding:10px 14px;border-left:3px solid var(--line);background:var(--bg);border-radius:0 10px 10px 0}
+details summary{cursor:pointer;color:var(--blue);font-weight:600}
+.uz{background:var(--zone);border-radius:10px;padding:12px 14px}
+@media(max-width:600px){.pics,.lists,.fix{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){.live-dot{animation:none}.ring .fg{transition:none}}
+</style>
+</head>
+<body>
+<div class="strip"><span style="font-size:20px">AIspeak<span style="opacity:.7">.uz</span></span> <span style="font-weight:500;opacity:.85;margin-left:8px">IELTS & CEFR speaking mock</span></div>
+<main id="app"><div class="card"><h1>Loading…</h1></div></main>
+<script>
+// Standalone shim: browser speech recognition, browser voice, and Claude via the user's own API key.
+window.claude={use:async n=>{
+ if(n==="dictation"){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;let rec,on=false,P=()=>{},F=()=>{};
+  return{onPartial:f=>P=f,onFinal:f=>F=f,onState(){},
+   start(){rec=new SR();rec.lang="en-US";rec.continuous=true;rec.interimResults=true;
+    rec.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)F({text:r[0].transcript.trim()});else it+=r[0].transcript;}P({text:it.trim()});};
+    rec.onend=()=>{if(on)try{rec.start()}catch(_){}};on=true;rec.start();return Promise.resolve();},
+   stop(){on=false;return new Promise(r=>{if(!rec)return r();const t=setTimeout(r,1500);rec.onend=()=>{clearTimeout(t);r()};try{rec.stop()}catch(_){r()}});}};}
+ if(n==="tts"){if(!("speechSynthesis" in window))return null;return{speak(t){return new Promise(res=>{const u=new SpeechSynthesisUtterance(t);u.lang="en-GB";u.rate=.95;u.onend=res;speechSynthesis.cancel();speechSynthesis.speak(u);});}};}
+ if(n==="sample"){const call=async p=>{let key=null;try{key=localStorage.getItem("aispeak_key")}catch(_){}if(!key)throw{code:"no_key"};
+   const r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},
+    body:JSON.stringify({model:"claude-opus-5-5",max_tokens:16000,thinking:{type:"adaptive"},output_config:{effort:"medium"},messages:[{role:"user",content:p}]})});
+   if(r.status===401||r.status===403)throw{code:"bad_key"};if(r.status===429)throw{code:"rate_limited"};if(!r.ok)throw{code:"http"};
+   const d=await r.json();return{text:(d.content||[]).filter(b=>b.type==="text").map(b=>b.text).join("")};};
+  const f=p=>call(p);f.json=async p=>{const t=(await call(p)).text;return JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));};return f;}
+ return null;}};
+</script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pick = a => a[Math.floor(Math.random()*a.length)];
+const pickN = (a,n) => [...a].sort(()=>Math.random()-.5).slice(0,n);
+const fmt = s => { s=Math.max(0,Math.ceil(s)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); };
+
+// ---------------- exams and question banks ----------------
+const PARTS = {
+  "ielts-1":{t:"Part 1: Interview",i:"Answer questions about yourself. Up to 30 seconds each.",f:"everyday topics, extended natural answers"},
+  "ielts-2":{t:"Part 2: Long turn",i:"1 minute to prepare, then speak for up to 2 minutes about the card.",f:"sustained speech, organising ideas"},
+  "ielts-3":{t:"Part 3: Discussion",i:"Abstract questions on the Part 2 topic. Up to 60 seconds each.",f:"opinions, reasons, speculation"},
+  "cefr-1.1":{t:"Part 1.1: Personal questions",i:"Three short questions. 30 seconds each, no preparation.",f:"A2: personal information"},
+  "cefr-1.2":{t:"Part 1.2: Two pictures",i:"Compare the pictures and answer. 45, 30 and 30 seconds.",f:"B1: describing, comparing, opinion"},
+  "cefr-2":{t:"Part 2: Long turn",i:"1 minute to prepare, then 2 minutes to answer all three questions.",f:"B2: advantages and disadvantages"},
+  "cefr-3":{t:"Part 3: Argument",i:"Choose two points from each side and build a balanced argument. 1 minute to prepare, 2 minutes to speak.",f:"C1: balanced argument"}
+};
+const I1 = [
+ ["Do you work or are you a student?","What do you like most about your studies or job?","Is there anything you would like to change about it?"],
+ ["Where is your hometown?","What do you like about living there?","Has your hometown changed much in recent years?"],
+ ["What kind of music do you enjoy?","Did you learn a musical instrument as a child?","Do you prefer listening to music alone or with others?"],
+ ["What is your favourite food?","Do you often cook at home?","Is there any food you disliked as a child but enjoy now?"],
+ ["What do you usually do at the weekend?","Do you prefer busy or relaxing weekends?","What did you do last weekend?"],
+ ["How often do you use your mobile phone?","What do you mostly use it for?","Could you live without your phone for a week?"],
+ ["Do you like reading books?","What kind of books did you read as a child?","Do you prefer paper books or e-books?"],
+ ["Do you enjoy sports?","Which sport is popular in your country?","Did you do any sports at school?"],
+ ["Do you like the weather where you live?","What is your favourite kind of weather?","Does the weather change your mood?"],
+ ["Do you like shopping?","Do you prefer shopping online or in shops?","What was the last thing you bought?"],
+ ["Do you have many friends?","How often do you meet your friends?","What do you usually do together?"],
+ ["Do you like taking photos?","What do you usually take photos of?","Do you print your photos or keep them on your phone?"]
+];
+const I23 = [
+ {c:"Describe a person who has influenced you.",p:["who this person is","how you know them","what they have done","and explain why they have influenced you"],d:["What qualities make someone a good role model for young people?","Do celebrities have too much influence on young people today?","How has the role of parents changed over the last few decades?","Is it better to learn from your own mistakes or from other people's advice?"]},
+ {c:"Describe a place you visited that you would like to visit again.",p:["where it is","when you went there","what you did there","and explain why you would like to go back"],d:["Why do people enjoy travelling to new places?","What are the effects of tourism on local communities?","Will people travel more or less in the future? Why?","Should governments limit tourists in popular places?"]},
+ {c:"Describe a book or film that made a strong impression on you.",p:["what it was","when you read or watched it","what it was about","and explain why it made an impression on you"],d:["Why do people enjoy stories so much?","Are films better than books at telling stories?","Should children read more classic literature at school?","How has streaming changed the way people watch films?"]},
+ {c:"Describe a time when you helped someone.",p:["who you helped","when it happened","how you helped them","and explain how you felt afterwards"],d:["Why do some people volunteer to help others?","Should schools make students do community service?","Are people less willing to help strangers than in the past?","What can governments do to help elderly people?"]},
+ {c:"Describe an important decision you made.",p:["what the decision was","when you made it","how you made it","and explain how you felt about the result"],d:["What decisions do young people find most difficult?","Should parents make important decisions for teenagers?","Do people today have too many choices?","Is it better to decide quickly or to take a long time?"]},
+ {c:"Describe a piece of technology you find useful.",p:["what it is","when you got it","how you use it","and explain why it is useful to you"],d:["How has technology changed family life?","Do older people find it hard to keep up with technology?","Will robots replace many jobs in the future?","Is technology making people less social?"]},
+ {c:"Describe a celebration or festival you enjoyed.",p:["what it was","where and when it took place","who you celebrated with","and explain why you enjoyed it"],d:["Why are traditional festivals important?","Are festivals becoming too commercial?","How do young and old people celebrate differently?","Should children learn about festivals from other cultures?"]},
+ {c:"Describe a skill that took you a long time to learn.",p:["what the skill is","when and how you learned it","what difficulties you had","and explain how you feel about it now"],d:["Which skills are most important for young people today?","Is it better to learn from a teacher or online by yourself?","Why do some people stop learning new things as they get older?","How might technology change the skills people need for work?"]}
+];
+const C11 = [
+ ["What do you usually do in your free time?","Tell me about your best friend.","What is your favourite season and why?"],
+ ["Describe the place where you live.","What did you do on your last holiday?","What kind of food do you like?"],
+ ["Who do you live with?","How do you usually travel to school or work?","What sports or games do you enjoy?"],
+ ["What is your favourite subject or job task, and why?","How do you usually spend your evenings?","Tell me about a gift you received recently."],
+ ["What kind of music do you listen to?","Describe your typical breakfast.","Where would you like to travel in the future?"],
+ ["Tell me about your neighbourhood.","What did you do last weekend?","What is your favourite holiday in Uzbekistan and why?"],
+ ["Do you prefer mornings or evenings? Why?","Tell me about a teacher you remember.","What do you like to do with your family?"]
+];
+const C12 = [
+ {p:[["A family cooking food together at home","home","img/home.jpg"],["A fast-food restaurant where food comes quickly on a belt","cafe","img/fastfood.jpg"]],q:["Describe and compare the two pictures.","Which way of eating do you prefer, and why?","Why is fast food becoming popular with young people?"]},
+ {p:[["A busy city street full of traffic, shops and people","city","img/city.jpg"],["A quiet country road near the mountains","village","img/village.jpg"]],q:["Describe and compare the two pictures.","Where would you prefer to live, and why?","Why do many young people move from villages to cities?"]},
+ {p:[["Shoppers at a big traditional market (Chorsu Bazaar, Tashkent)","home","img/bazaar.jpg"],["A person paying for something online with a laptop","laptop","img/online.jpg"]],q:["Describe and compare the two pictures.","Which way of shopping do you prefer, and why?","How will shopping change in the next ten years?"]},
+ {p:[["Children playing football outside in a park","village","img/football.jpg"],["Teenagers playing a video game indoors","laptop","img/games.jpg"]],q:["Describe and compare the two pictures.","How do you prefer to spend your free time, and why?","Are young people less active than in the past?"]},
+ {p:[["A family reading a book together","book","img/reading.jpg"],["A parent and children looking at a smartphone together","laptop","img/phone.jpg"]],q:["Describe and compare the two pictures.","How does your family usually spend time together?","Is technology bringing families closer or pushing them apart?"]},
+ {p:[["A student studying alone in a quiet library","book"],["Students studying together online on laptops","laptop"]],q:["Describe and compare the two pictures.","Which way of studying works better for you, and why?","Will online learning replace classrooms in the future?"]}
+];
+const CREDITS = [["home","Shixart1985","CC BY 2.0","Family_cooking_activity_with_kids_preparing_homemade_fries_in_a_cozy_kitchen_setting.jpg"],["fastfood","Takashi Hososhima","CC BY-SA 2.0","Fast_food_sushi_restaurant_which_is_VERY_fast_(8510623720).jpg"],["city","PattayaPatrol","CC BY-SA 4.0","DFC_3744_A_bustling_city_street_at_dusk_crowded_with_cars_motorcycles_and_pedestrians_under_a_colorful_array_of_neon_signs_and_shopfronts.jpg"],["village","Kamali mohan kumar","CC BY-SA 4.0","Village_mountain_view.jpg"],["bazaar","Adam Harangozó","CC BY-SA 4.0","Chorsu_Bazaar_in_Tashkent_3.jpg"],["online","Shixart1985","CC BY 2.0","Person_using_a_credit_card_to_make_an_online_purchase_on_a_laptop_at_home.jpg"],["football","Jwslubbock","CC BY-SA 4.0","Fatih_district,_Istanbul,_children_playing_football,_Fevzi_Pa%C5%9Fa_Cd.jpg"],["games","Safyrr","CC BY-SA 4.0","Two_teenagers_playing_video_games_at_Edmonton%27s_downtown_library,_October_15_2025.jpg"],["reading","Shixart1985","CC BY 2.0","Family_enjoying_story_time_together_while_reading_an_open_book_indoors.jpg"],["phone","Shixart1985","CC BY 2.0","Parent_and_two_children_look_at_a_smartphone_together_at_home.jpg"]];
+const C2 = [
+ {t:"Working from home",q:["What are the advantages of working from home?","What are the disadvantages?","Should more companies let employees work from home? Why or why not?"]},
+ {t:"Social media",q:["How has social media changed the way people communicate?","What are the dangers of spending too much time on it?","Should there be age limits for social media? Why or why not?"]},
+ {t:"Online learning",q:["What are the benefits of learning online?","What problems can online learning cause?","Should universities offer more courses online? Why or why not?"]},
+ {t:"Living in a big city",q:["Why do many people want to live in big cities?","What are the main problems of city life?","Is it better to raise children in a city or in the countryside? Explain."]},
+ {t:"Tourism",q:["How does tourism help a country's economy?","What negative effects can tourism have?","Should Uzbekistan try to attract more tourists? Why or why not?"]},
+ {t:"Fast food",q:["Why is fast food so popular today?","How does fast food affect people's health?","Should governments put higher taxes on unhealthy food? Explain your view."]},
+ {t:"Studying abroad",q:["Why do many students want to study abroad?","What difficulties might they face?","Is studying abroad worth the cost? Explain your view."]}
+];
+const C3 = [
+ {s:"University education should be free for everyone.",f:["Equal opportunities for poor families","A more educated workforce","Students graduate without debt","Benefits the economy long term"],a:["Very expensive for the government","Students may value it less","Universities may become overcrowded","Taxpayers who did not study must pay"]},
+ {s:"Children should not own smartphones until they are 14.",f:["Protects children from harmful content","Encourages outdoor play and real friendships","Better sleep and concentration","Lower risk of cyberbullying"],a:["Parents cannot contact children easily","Phones can help with learning","Children may feel left out","Children need to learn technology responsibly"]},
+ {s:"Homework should be banned in primary schools.",f:["Children need time to play and rest","Reduces stress for children and parents","Learning can happen fully in class","More time for family and hobbies"],a:["Homework builds discipline and good habits","Practice helps children remember lessons","Parents can see what children are learning","Prepares children for secondary school"]},
+ {s:"Everyone should learn a second foreign language at school.",f:["Better job opportunities","Understanding other cultures","Improves memory and thinking skills","Makes travel easier"],a:["Takes time away from core subjects","Not everyone will use it","Hard to find good teachers","Translation technology is improving fast"]},
+ {s:"Zoos should be closed.",f:["Animals suffer in small spaces","Wild animals belong in nature","Documentaries can teach people instead","Zoos are mainly businesses"],a:["Zoos protect endangered species","Children learn by seeing real animals","Zoos support scientific research","Some animals cannot survive in the wild"]},
+ {s:"Working from home should become the normal way of working.",f:["No time wasted travelling","Less traffic and pollution","More flexible for families","Companies save money on offices"],a:["People feel lonely and isolated","Harder to work as a team","Work and home life get mixed","Not all jobs can be done at home"]},
+ {s:"Public transport in cities should be free.",f:["Less traffic and air pollution","Helps people on low incomes","People leave their cars at home","City centres become livelier"],a:["Costs the city a lot of money","Buses and trains get overcrowded","Money could go to schools or hospitals","Service quality may fall"]}
+];
+const ICONS = {
+ home:'<rect x="30" y="35" width="60" height="45" rx="4" fill="#ffd8a8"/><path d="M24 40 60 12 96 40" fill="none" stroke="#e8590c" stroke-width="7" stroke-linejoin="round"/><rect x="52" y="55" width="16" height="25" fill="#e8590c"/>',
+ cafe:'<rect x="35" y="30" width="44" height="46" rx="6" fill="#ffc9c9"/><path d="M79 40h8a10 10 0 0 1 0 20h-8" fill="none" stroke="#e03131" stroke-width="5"/><path d="M45 20q4-8 0-14M57 20q4-8 0-14" stroke="#868e96" stroke-width="3" fill="none"/>',
+ book:'<path d="M20 22q20-8 40 4v52q-20-12-40-4z" fill="#a5d8ff"/><path d="M100 22q-20-8-40 4v52q20-12 40-4z" fill="#74c0fc"/>',
+ laptop:'<rect x="28" y="20" width="64" height="42" rx="4" fill="#b2f2bb"/><rect x="34" y="26" width="52" height="30" fill="#2f9e44"/><rect x="18" y="64" width="84" height="8" rx="3" fill="#868e96"/>',
+ city:'<rect x="18" y="30" width="20" height="50" fill="#91a7ff"/><rect x="42" y="12" width="22" height="68" fill="#5c7cfa"/><rect x="68" y="38" width="16" height="42" fill="#748ffc"/><rect x="88" y="24" width="16" height="56" fill="#4263eb"/>',
+ village:'<path d="M0 80 40 30 70 60 90 40 120 80z" fill="#8ce99a"/><rect x="40" y="58" width="18" height="16" fill="#ffe066"/><path d="M37 60 49 49 61 60" fill="#f08c00"/><circle cx="96" cy="18" r="9" fill="#fcc419"/>'
+};
+function buildTest(exam){
+  const S=[];
+  if(exam==="ielts"){
+    pickN(I1,2).forEach(t=>t.forEach(q=>S.push({part:"ielts-1",q,prep:0,speak:30})));
+    const s=pick(I23);
+    S.push({part:"ielts-2",q:s.c,b:["You should say:",...s.p],prep:60,speak:120});
+    s.d.forEach(q=>S.push({part:"ielts-3",q,prep:0,speak:60}));
+  } else {
+    pick(C11).forEach(q=>S.push({part:"cefr-1.1",q,prep:0,speak:30}));
+    const p=pick(C12); p.q.forEach((q,i)=>S.push({part:"cefr-1.2",q,pics:p.p,prep:0,speak:i?30:45}));
+    const t=pick(C2); S.push({part:"cefr-2",q:"Topic: "+t.t+". Answer all three questions.",b:t.q,prep:60,speak:120});
+    const a=pick(C3); S.push({part:"cefr-3",q:a.s,fl:a.f,al:a.a,prep:60,speak:120});
+  }
+  return S;
+}
+const stepText = s => [s.q,...(s.b||[]),...(s.pics||[]).map((p,i)=>"Picture "+"AB"[i]+": "+p[0]),...(s.fl?["FOR: "+s.fl.join("; "),"AGAINST: "+s.al.join("; ")]:[])].join("\n");
+
+// ---------------- rubric ----------------
+const RUBRIC = {
+ielts:`IELTS speaking band descriptors (condensed). Whole bands 0-9 per criterion; the candidate must fully meet a band's descriptor.
+FLUENCY & COHERENCE: 9 fluent, rare repetition, fully coherent. 8 occasional repetition/self-correction, coherent topic development. 7 speaks at length without noticeable effort; some language-related hesitation; range of connectives used flexibly. 6 willing to speak at length but loses coherence at times; connectives not always appropriate. 5 keeps going with repetition, self-correction or slow speech; overuses connectives; complex ideas cause problems. 4 noticeable pauses, slow, basic repetitive connectives. 3 long pauses, simple responses only.
+LEXICAL RESOURCE: 9 full flexibility, natural idiom. 8 wide, precise, skilful less common/idiomatic items. 7 flexible, some less common items and collocation awareness, some wrong choices; paraphrases. 6 wide enough to discuss at length despite inappropriacies. 5 limited flexibility, mixed paraphrase. 4 basic meaning only on unfamiliar topics, frequent wrong words. 3 simple vocabulary only.
+GRAMMATICAL RANGE & ACCURACY: 9 full range, consistently accurate. 8 wide range, most sentences error-free. 7 range of complex structures, frequent error-free sentences, some errors persist. 6 mix of simple and complex, frequent errors in complex forms rarely impede. 5 basic forms reasonably accurate, limited complex forms with errors. 4 basic forms, rare subordination, frequent errors. 3 limited success with basic forms.
+PRONUNCIATION: 8 easy to understand throughout, wide range of features. 7 between 6 and 8. 6 generally understood, mixed control, some mispronunciation reduces clarity. 5 between 4 and 6. 4 frequent mispronunciation causes difficulty.`,
+cefr:`CEFR Multilevel scale 0-75 per criterion. Anchors: 0-20 pre-A2/A1 isolated words; 21-37 A2 short simple sentences, frequent pauses; 38-50 B1 connected simple speech on familiar topics, brief reasons, noticeable pauses; 51-64 B2 clear detailed speech, explains viewpoints with pros and cons, fairly even tempo, good control; 65-75 C1 fluent, spontaneous, well-structured, broad vocabulary with idiom, consistently accurate.
+Criteria: FLUENCY & COHERENCE (tempo, hesitation, linking, organisation), LEXICAL RESOURCE (range, precision, collocation, paraphrase), GRAMMATICAL RANGE & ACCURACY (range, control, impact of errors), PRONUNCIATION (intelligibility, stress, intonation).
+Parts target levels: 1.1 A2, 1.2 B1, 2 B2, 3 C1. A candidate who cannot do a part's task should not score above that level for fluency & coherence. Very short or empty answers lower scores.`
+};
+const CRIT = [["fluency_coherence","Fluency and coherence"],["lexical_resource","Lexical resource"],["grammatical_range_accuracy","Grammatical range and accuracy"],["pronunciation","Pronunciation"]];
+const levelOf = s => s>=65?"C1":s>=51?"B2":s>=38?"B1":"Below B1";
+const ieltsCefr = b => b>=8.5?"C2":b>=7?"C1":b>=5.5?"B2":b>=4?"B1":"A2 or below";
+
+// ---------------- state ----------------
+const st = {view:"home", exam:null, steps:[], i:0, phase:"intro", answers:[], left:0, total:0, timer:null, dict:null, tts:null, sample:null, live:"", partial:"", result:null, error:""};
+const caps = Promise.all(["dictation","tts","sample"].map(n=>window.claude?claude.use(n).catch(()=>null):Promise.resolve(null)));
+caps.then(([d,t,s])=>{st.dict=d;st.tts=t;st.sample=s;
+  if(d){d.onPartial(({text})=>{st.partial=text;showLive();});d.onFinal(({text})=>{st.live=(st.live+" "+text).trim();st.partial="";showLive();});}
+  render();});
+
+function clearTimer(){ if(st.timer){clearInterval(st.timer);st.timer=null;} }
+function startTimer(sec,done){
+  clearTimer(); st.total=sec; const end=Date.now()+sec*1000; st.left=sec;
+  st.timer=setInterval(()=>{ st.left=(end-Date.now())/1000; drawRing(); if(st.left<=0){clearTimer();done();} },200);
+}
+function ring(live){
+  const r=32,c=2*Math.PI*r,frac=st.total?Math.max(0,st.left/st.total):1;
+  return `<svg class="ring ${live?"live":""}" viewBox="0 0 76 76" id="ring"><circle class="bg" cx="38" cy="38" r="${r}"/><circle class="fg" cx="38" cy="38" r="${r}" stroke-dasharray="${c}" stroke-dashoffset="${c*(1-frac)}" transform="rotate(-90 38 38)"/><text x="38" y="38">${fmt(st.left)}</text></svg>`;
+}
+function drawRing(){ const el=$("#ring"); if(el) el.outerHTML=ring(st.phase==="speak"); }
+function showLive(){ const el=$("#live"); if(el) el.textContent=((st.live+" "+st.partial).trim())||"Start speaking…"; }
+
+// ---------------- flow ----------------
+function startExam(exam){ st.exam=exam; st.steps=buildTest(exam); st.i=0; st.answers=[]; st.view="test"; st.phase="intro"; st.error=""; render(); }
+function enterStep(){
+  const s=st.steps[st.i]; st.live=""; st.partial="";
+  if(s.prep){ st.phase="prep"; render(); startTimer(s.prep,()=>{st.phase="ready";render();}); }
+  else { st.phase="ready"; render(); }
+}
+function startAnswer(){
+  const s=st.steps[st.i]; clearTimer(); st.live=""; st.partial=""; st.phase="speak"; st.t0=Date.now();
+  if(st.dict){ st.dict.start().catch(e=>{ st.dictFail=true; st.error=e&&e.code==="not_granted"?"Microphone not allowed. Type your answers instead.":"Speech recognition did not start. You can type your answer."; render(); }); }
+  render(); startTimer(s.speak,finishAnswer);
+}
+async function finishAnswer(){
+  if(st.phase!=="speak") return;
+  const typedEl=$("#typed"), typedVal=typedEl?typedEl.value:"";
+  clearTimer(); st.phase="saving"; render();
+  if(st.dict && !st.dictFail){ try{ await st.dict.stop(); }catch(e){} }
+  const typed={value:typedVal}; const s=st.steps[st.i];
+  const text=(st.dict&&!st.dictFail?(st.live+" "+st.partial):(typed?typed.value:"")).trim();
+  st.answers.push({s,text,secs:(Date.now()-st.t0)/1000,src:st.dict&&!st.dictFail?"speech":"typed"});
+  st.i++;
+  if(st.i>=st.steps.length){ st.view="review"; render(); return; }
+  if(st.steps[st.i].part!==s.part){ st.phase="intro"; render(); } else enterStep();
+}
+function speakQ(){ const s=st.steps[st.i]; if(st.tts) st.tts.speak(stepText(s).replace(/\n/g,". "),{language:"en"}).catch(()=>{}); }
+
+async function score(){
+  if(!st.sample){ st.error="Scoring needs Claude, which isn't available in this view. Open the page on claude.ai."; render(); return; }
+  document.querySelectorAll("textarea[data-i]").forEach(t=>st.answers[+t.dataset.i].text=t.value);
+  st.view="scoring"; st.error=""; render();
+  const isI=st.exam==="ielts", scale=isI?"whole band 0-9":"integer 0-75";
+  const ans=st.answers.map((a,k)=>{const w=a.text?a.text.split(/\s+/).length:0, m=a.secs/60;
+    return `<answer id="${k}">\nPart: ${PARTS[a.s.part].t} (targets ${PARTS[a.s.part].f})\nQuestion:\n${stepText(a.s)}\nTime allowed ${a.s.speak}s, spoke ${Math.round(a.secs)}s, ${w} words, ${m?Math.round(w/m):0} wpm, source: ${a.src}\nTranscript: ${a.text||"(nothing recognised)"}\n</answer>`;}).join("\n");
+  const prompt=`You are a certified, well-calibrated speaking examiner for IELTS and Uzbekistan's CEFR Multilevel exam. Score this mock test strictly against the rubric. Do not inflate scores.
+Transcripts come from automatic speech recognition (or were typed), not audio: ASR drops fillers and may garble words, so treat odd words as likely recognition errors. Judge pronunciation only from indirect evidence and say so. Use the timing data for fluency (natural speech is about 100-160 wpm; very short answers lower fluency). Quote the candidate's words. Write feedback in simple English a B1 learner understands, addressed as "you".
+
+<rubric>
+${RUBRIC[st.exam]}
+</rubric>
+
+<answers>
+${ans}
+</answers>
+
+Return ONLY a JSON object, no markdown, with exactly these keys:
+{"criteria":[{"key":"fluency_coherence"|"lexical_resource"|"grammatical_range_accuracy"|"pronunciation","score":<${scale}>,"strengths":"...","weaknesses":"...","tips":["...","..."]}] (all four, in that order),
+"summary":"3-5 sentences in English",
+"summary_uz":"the same summary in Uzbek (Latin script)",
+"answers":[{"id":<answer id>,"comment":"1-2 sentences","corrections":[{"original":"...","corrected":"...","note":"..."}] (max 3, may be empty),"better":"short model rewrite one level higher"}] (one per answer),
+"next_steps":["...","...","..."]}`;
+  try{
+    let r;
+    try{ r=await st.sample.json(prompt,{modelTier:"complex"}); }
+    catch(e){
+      if(e&&["not_granted","rate_limited","no_key","bad_key"].includes(e.code)) throw e;
+      const t=(await st.sample(prompt,{modelTier:"complex"})).text||"";
+      r=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    }
+    if(!r||!Array.isArray(r.criteria)) throw new Error("bad result");
+    const max=isI?9:75;
+    const crit=CRIT.map(([k])=>{const c=(r.criteria||[]).find(x=>x.key===k)||{};return {...c,key:k,score:Math.max(0,Math.min(max,Math.round(Number(c.score)||0)))};});
+    const sc=crit.map(c=>c.score), mean=sc.reduce((a,b)=>a+b,0)/4;
+    const overall=isI?Math.round(mean*2)/2:Math.round(mean);
+    st.result={...r,crit,overall,max,level:isI?ieltsCefr(overall):levelOf(overall)};
+    st.view="result";
+  }catch(e){ st.lastPrompt=prompt.replace(/Return ONLY a JSON[\s\S]*$/,"Write a clear report with headings: overall score and CEFR level; each of the four criteria with its score, strengths, weaknesses and tips; for each answer a short comment, up to 3 corrections and a better version; then three next steps. Finish with a short summary in Uzbek (Latin script).");
+    if(e&&(e.code==="no_key"||e.code==="bad_key")){ st.view="review"; st.needKey=true; st.error=e.code==="bad_key"?"API kalit noto'g'ri. Qayta kiriting.":""; render(); return; }
+    st.view="review"; st.error=e&&e.code==="not_granted"?"Claude access was not allowed for this page.":e&&e.code==="rate_limited"?"Too many requests. Wait a minute and try again.":"Scoring failed. Please try again."; }
+  render();
+}
+
+// ---------------- views ----------------
+function cue(s){
+  return `<div class="cue"><p class="q">${esc(s.q)}</p>
+  ${s.b?`<ul>${s.b.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}
+  ${s.pics?`<div class="pics">${s.pics.map((p,i)=>`<div class="pic">${p[2]?`<img src="${p[2]}" alt="${esc(p[0])}">`:`<svg viewBox="0 0 120 90" aria-hidden="true">${ICONS[p[1]]}</svg>`}<span><b>Picture ${"AB"[i]}.</b> ${esc(p[0])}</span></div>`).join("")}</div>`:""}
+  ${s.fl?`<div class="lists"><div><b>For</b><ul>${s.fl.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div><div><b>Against</b><ul>${s.al.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div></div>`:""}</div>`;
+}
+function render(){
+  const app=$("#app"), E=st.exam, err=st.error?`<p class="err">${esc(st.error)}</p>`:"";
+  if(st.view==="home"){
+    app.innerHTML=`<div class="card"><h1>AIspeak.uz: practise your speaking test</h1><p class="muted">A full mock test with real exam timing. Speak your answers, then Claude scores fluency and coherence, vocabulary, grammar and pronunciation, with feedback on every answer.</p>
+    ${st.dict?"":`<p class="small muted">Speech recognition isn't available in this browser, so you'll type your answers. For speaking, open this site in Chrome or Edge.</p>`}</div>
+    <div class="exams"><button class="exam card" data-x="ielts"><b>IELTS Speaking</b><span class="muted">Part 1 interview, Part 2 cue card, Part 3 discussion. Bands 0 to 9.</span><span style="color:var(--blue)">Start IELTS mock →</span></button>
+    <button class="exam card" data-x="cefr"><b>CEFR Multilevel Speaking</b><span class="muted">Parts 1.1, 1.2, 2 and 3, from A2 to C1. Score 0 to 75 and a CEFR level.</span><span style="color:var(--blue)">Start CEFR mock →</span></button></div>
+    <p class="small muted">Scores are AI estimates for practice, not official results.</p>
+    <details class="small muted"><summary>Photo credits</summary><p>Photos from Wikimedia Commons, resized and cropped: ${CREDITS.map(c=>`<a href="https://commons.wikimedia.org/wiki/File:${c[3]}">${esc(c[0])}</a> by ${esc(c[1])} (${c[2]})`).join(", ")}.</p></details>`;
+    app.querySelectorAll("[data-x]").forEach(b=>b.onclick=()=>startExam(b.dataset.x)); return;
+  }
+  if(st.view==="test"){
+    const s=st.steps[st.i], P=PARTS[s.part], n=`Question ${st.i+1} of ${st.steps.length}`;
+    if(st.phase==="intro"){
+      app.innerHTML=`<div class="card"><span class="muted small">${n}</span><h2>${esc(P.t)}</h2><p>${esc(P.i)}</p><div class="row"><button class="go" id="go">Start this part</button></div></div>`;
+      $("#go").onclick=enterStep; return;
+    }
+    const speaking=st.phase==="speak", useDict=st.dict&&!st.dictFail;
+    app.innerHTML=`<div class="card"><div class="row spread"><span class="muted small">${esc(P.t)} · ${n}</span>${st.tts?`<button id="listen">🔊 Listen</button>`:""}</div>${cue(s)}</div>
+    <div class="card">${err}
+      ${st.phase==="prep"?`<div class="clock">${ring(false)}<div><h3>Preparation</h3><p class="muted small">Plan your answer. You can make notes.</p></div></div><textarea rows="3" placeholder="Notes (not scored)"></textarea><div class="row"><button id="skip">I'm ready</button></div>`:""}
+      ${st.phase==="ready"?`<div class="clock">${ring(false)}<div><h3>Ready when you are</h3><p class="muted small">You have ${fmt(s.speak)} to answer. The timer starts when you press the button.</p></div></div><div class="row"><button class="go" id="start">${useDict?"🎙️ Start answering":"Start answering"}</button></div>`:""}
+      ${speaking?`<div class="clock">${ring(true)}<div>${useDict?`<span class="live-dot">● Listening</span>`:`<b>Type your answer</b>`}<p class="muted small">Stops automatically when time is up.</p></div></div>
+        ${useDict?`<div class="transcript" id="live">Start speaking…</div>`:`<textarea id="typed" rows="5" placeholder="Type what you would say"></textarea>`}
+        <div class="row"><button class="stop" id="done">I've finished</button></div>`:""}
+      ${st.phase==="saving"?`<p>Saving your answer…</p>`:""}
+    </div>`;
+    if($("#listen")) $("#listen").onclick=speakQ;
+    if($("#skip")) $("#skip").onclick=()=>{clearTimer();st.phase="ready";render();};
+    if($("#start")) { if(!st.left||st.phase==="ready") {st.total=s.speak;st.left=s.speak;drawRing();} $("#start").onclick=startAnswer; }
+    if($("#done")) $("#done").onclick=finishAnswer;
+    if(speaking) showLive(); if($("#typed")) $("#typed").focus();
+    return;
+  }
+  if(st.view==="review"||st.view==="scoring"){
+    const busy=st.view==="scoring";
+    app.innerHTML=`<div class="card"><h1>Review your answers</h1><p class="muted">Fix only words the speech recognition got wrong. Changing your grammar here makes the score less accurate.</p>${err}
+      <div class="row"><button class="go" id="score" ${busy?"disabled":""}>${busy?"Scoring… this can take a minute":"Get my score"}</button></div></div>
+      ${st.answers.map((a,k)=>`<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)} · spoke ${fmt(a.secs)} of ${fmt(a.s.speak)}</span><b>${esc(a.s.q)}</b><textarea rows="3" data-i="${k}" ${busy?"disabled":""} placeholder="Nothing recognised. Type what you said.">${esc(a.text)}</textarea></div>`).join("")}`;
+    if(st.needKey&&!busy){
+      $("#score").insertAdjacentHTML("afterend",`<div class="uz" style="display:grid;gap:10px;margin-top:6px"><b>Baholash uchun ikki yo'l bor</b>
+        <span><b>1. Bepul:</b> javoblaringiz va baholash ko'rsatmasini nusxalab, Claude.ai'ni ochamiz. U yerda Ctrl+V bosib yuboring, Claude to'liq baho va izoh yozib beradi.</span>
+        <div class="row"><button class="go" id="copyp">Nusxalash va Claude'ni ochish</button><span id="copied" class="small muted"></span></div>
+        <span><b>2. Avtomatik:</b> testni <a href="https://claude.ai/artifact/YVSdAQTmyTxTRTC3Z4G7Wh">Claude'dagi AIspeak versiyasida</a> topshirsangiz, ball va izoh shu zahoti chiqadi.</span></div>`);
+      $("#copyp").onclick=async()=>{try{await navigator.clipboard.writeText(st.lastPrompt);$("#copied").textContent="Nusxalandi!";}catch(_){$("#copied").textContent="Nusxalab bo'lmadi";}window.open("https://claude.ai/new","_blank");};
+    }
+    if(!busy) $("#score").onclick=score; return;
+  }
+  if(st.view==="result"){
+    const R=st.result, isI=E==="ielts";
+    app.innerHTML=`<div class="card"><span class="muted small">${isI?"IELTS Speaking":"CEFR Multilevel Speaking"} · mock result</span>
+      <div class="big">${isI?"Band "+R.overall.toFixed(1):R.overall+" / 75"}</div><p class="muted">${isI?"About CEFR "+esc(R.level):"CEFR level: "+esc(R.level)}</p>
+      <p>${esc(R.summary)}</p>${R.summary_uz?`<p class="uz"><b>O'zbekcha:</b> ${esc(R.summary_uz)}</p>`:""}
+      <div class="row"><button class="go" id="again">Take another test</button><button id="home">Home</button></div></div>
+    <div class="crit">${R.crit.map(c=>`<div class="card"><div class="row spread"><h3>${esc(CRIT.find(x=>x[0]===c.key)[1])}</h3><span class="score">${isI?"Band "+c.score:c.score+"/75 · "+levelOf(c.score)}</span></div><div class="bar"><i style="width:${c.score/R.max*100}%"></i></div>
+      ${c.strengths?`<p><b>Strengths:</b> ${esc(c.strengths)}</p>`:""}${c.weaknesses?`<p><b>To work on:</b> ${esc(c.weaknesses)}</p>`:""}
+      ${(c.tips||[]).length?`<ul>${c.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}
+      ${c.key==="pronunciation"?`<p class="small muted">Estimated from the transcript and timing, not from your voice, so treat it as a rough guide.</p>`:""}</div>`).join("")}</div>
+    <div class="card"><h2>Your next steps</h2><ol>${(R.next_steps||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>
+    <h2>Answer by answer</h2>
+    ${st.answers.map((a,k)=>{const f=(R.answers||[]).find(x=>Number(x.id)===k)||{};return `<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)}</span><b>${esc(a.s.q)}</b><blockquote>${a.text?esc(a.text):"<em>No answer recorded.</em>"}</blockquote>
+      ${f.comment?`<p>${esc(f.comment)}</p>`:""}
+      ${(f.corrections||[]).length?`<div class="fix">${f.corrections.map(c=>`<span class="w">${esc(c.original)}</span><span class="r">${esc(c.corrected)}</span><span class="n">${esc(c.note)}</span>`).join("")}</div>`:""}
+      ${f.better?`<details><summary>See a stronger version</summary><p>${esc(f.better)}</p></details>`:""}</div>`;}).join("")}
+    <p class="small muted">AI estimate for practice, not an official score.</p>`;
+    $("#again").onclick=()=>startExam(E); $("#home").onclick=()=>{st.view="home";render();};
+  }
+}
+render();
+}
+</script>
+</body>
+</html>
