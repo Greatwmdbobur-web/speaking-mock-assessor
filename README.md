@@ -87,3 +87,7 @@ lib/
 Domenni ulash bo'yicha o'zbekcha qo'llanma: [DOMAIN_UZ.md](DOMAIN_UZ.md).
 
 The app is a standard Next.js app and deploys to Vercel or any Node host. Set `ANTHROPIC_API_KEY` in the host's environment. Scoring can take a minute or two, so the assess route sets `maxDuration = 300`; on Vercel that needs a plan that allows it.
+
+## Standalone site and automatic scoring
+
+`pages/` is the static version published on the `gh-pages` branch (https://greatwmdbobur-web.github.io/speaking-mock-assessor/). It scores automatically through a small Cloudflare Worker in `worker/` that keeps the AI key (OpenAI, Gemini or Groq) secret. See [worker/README.md](worker/README.md) for setup, in English and Uzbek.
