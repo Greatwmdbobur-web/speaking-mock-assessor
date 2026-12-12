@@ -49,6 +49,9 @@ textarea{width:100%;font:16px/1.5 Inter,sans-serif;padding:12px;border-radius:10
 .ring.live .fg{stroke:var(--red)}
 .ring text{font:600 17px "Space Grotesk";fill:var(--ink);text-anchor:middle;dominant-baseline:central}
 .live-dot{color:var(--red);font-weight:600;animation:p 1.2s infinite}@keyframes p{50%{opacity:.35}}
+.meter{height:8px;border-radius:4px;background:var(--bg);overflow:hidden}.meter i{display:block;height:100%;width:0;background:var(--red);transition:width .08s}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chips span{font-size:13px;background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:3px 10px}
+audio{width:100%;height:40px}
 .transcript{background:var(--bg);border-radius:10px;padding:12px;min-height:72px;white-space:pre-wrap}
 .err{color:var(--red)}
 .big{font:700 clamp(44px,8vw,64px)/1 "Space Grotesk";color:var(--blue)}
@@ -223,11 +226,93 @@ const CRIT = [["fluency_coherence","Fluency and coherence"],["lexical_resource",
 const levelOf = s => s>=65?"C1":s>=51?"B2":s>=38?"B1":"Below B1";
 const ieltsCefr = b => b>=8.5?"C2":b>=7?"C1":b>=5.5?"B2":b>=4?"B1":"A2 or below";
 
+
+// ---------------- voice: recording and measurement ----------------
+// Pages site: each answer is recorded with MediaRecorder and measured with Web Audio (pauses, speech time, pitch range).
+// Claude artifact: the frame has no microphone, so timing comes from when the speech recogniser heard words.
+const REC = {stream:null, ctx:null, cur:null, ok:true && !!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder&&(window.AudioContext||window.webkitAudioContext))};
+function pitchOf(b,sr){ // autocorrelation, 70-400 Hz
+  const n=b.length, lo=Math.floor(sr/400), hi=Math.floor(sr/70); let e=0; for(let i=0;i<n;i+=2)e+=b[i]*b[i];
+  let best=0, bl=0; for(let l=lo;l<=hi;l++){ let c=0; for(let i=0;i<n-l;i+=2)c+=b[i]*b[i+l]; if(c>best){best=c;bl=l;} }
+  return e&&best/e>0.45 ? sr/bl : 0;
+}
+async function recStart(){
+  if(!REC.stream) REC.stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
+  if(!REC.ctx) REC.ctx=new (window.AudioContext||window.webkitAudioContext)();
+  if(REC.ctx.state==="suspended") await REC.ctx.resume();
+  const src=REC.ctx.createMediaStreamSource(REC.stream), an=REC.ctx.createAnalyser(); an.fftSize=2048; src.connect(an);
+  const mime=["audio/webm;codecs=opus","audio/webm","audio/mp4","audio/ogg"].find(m=>MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||"";
+  const mr=new MediaRecorder(REC.stream,mime?{mimeType:mime}:undefined), chunks=[], frames=[], buf=new Float32Array(an.fftSize);
+  mr.ondataavailable=e=>{ if(e.data&&e.data.size) chunks.push(e.data); }; mr.start(1000);
+  let k=0; const iv=setInterval(()=>{ an.getFloatTimeDomainData(buf); let q=0; for(let i=0;i<buf.length;i++)q+=buf[i]*buf[i];
+    const rms=Math.sqrt(q/buf.length); frames.push([rms,(k++%2===0&&rms>0.008)?pitchOf(buf,REC.ctx.sampleRate):0]);
+    const m=document.querySelector("#lvl"); if(m) m.style.width=Math.min(100,rms*600)+"%"; },50);
+  REC.cur={mr,chunks,frames,iv,src};
+}
+function recStop(){
+  const c=REC.cur; REC.cur=null; if(!c) return Promise.resolve(null);
+  clearInterval(c.iv); try{c.src.disconnect();}catch(_){}
+  return new Promise(res=>{
+    const done=()=>{ const type=(c.mr.mimeType||(c.chunks[0]&&c.chunks[0].type)||"audio/webm").split(";")[0]; const blob=new Blob(c.chunks,{type});
+      res(blob.size?{url:URL.createObjectURL(blob),type,ext:type.includes("mp4")?"m4a":type.includes("ogg")?"ogg":"webm",m:measureAudio(c.frames)}:null); };
+    if(c.mr.state==="inactive") done(); else { c.mr.onstop=done; try{c.mr.stop();}catch(_){done();} }
+  });
+}
+function recClose(){ if(REC.stream){ REC.stream.getTracks().forEach(t=>t.stop()); REC.stream=null; } }
+const pct=(a,p)=>{ if(!a.length) return 0; const b=[...a].sort((x,y)=>x-y); return b[Math.min(b.length-1,Math.floor(p*b.length))]; };
+const r1=x=>Math.round(x*10)/10;
+// Shared: turn a list of speech/silence frames (dt seconds each) into fluency measures.
+function measureRuns(voiced,dt){
+  const first=voiced.indexOf(true), last=voiced.lastIndexOf(true);
+  if(first<0) return {heard:false};
+  const pauses=[]; let run=0;
+  for(let i=first;i<=last;i++){ if(!voiced[i]) run++; else { if(run*dt>=0.25) pauses.push(run*dt); run=0; } }
+  const span=(last-first+1)*dt, silent=pauses.reduce((a,b)=>a+b,0);
+  return {heard:true, latency:r1(first*dt), span:r1(span), speech:r1(span-silent), pauses:pauses.filter(p=>p>=0.5).length,
+    long:pauses.filter(p=>p>=1).length, longest:r1(Math.max(0,...pauses)), run:r1((span-silent)/(pauses.length+1))};
+}
+function measureAudio(frames){
+  const dt=0.05, rms=frames.map(f=>f[0]);
+  const thr=Math.max(0.006, pct(rms,0.1)*3, pct(rms,0.95)*0.12);
+  const raw=rms.map(x=>x>thr), voiced=raw.map((v,i)=>v||(raw[i-1]&&raw[i+1])); // bridge single-frame dips
+  const m=measureRuns(voiced,dt); m.src="audio";
+  const f0=frames.map(f=>f[1]).filter(Boolean);
+  if(f0.length>=10){ const med=pct(f0,.5), st=f0.map(f=>12*Math.log2(f/med)).filter(x=>Math.abs(x)<12);
+    m.pitch=r1(pct(st,.9)-pct(st,.1)); m.f0=Math.round(med); }
+  m.quiet=pct(rms,0.9)<0.02;
+  return m;
+}
+function measureEvents(times,secs){ // artifact fallback: moments the recogniser reported new words
+  const dt=0.1, n=Math.max(1,Math.ceil(secs/dt)), v=new Array(n).fill(false);
+  times.forEach(t=>{ const i=Math.floor(t/dt); for(let j=i-4;j<=i;j++) if(j>=0&&j<n) v[j]=true; });
+  const m=measureRuns(v,dt); m.src="events"; return m;
+}
+function audioLine(a){
+  const m=a.m; if(!m) return "";
+  if(!m.heard) return m.src==="audio"?"Audio: no speech detected in the recording.":"Timing: no speech detected.";
+  const w=a.text?a.text.split(/\s+/).length:0;
+  const parts=[`first sound after ${m.latency}s`,`speaking span ${m.span}s`,`pauses of 0.5s or more: ${m.pauses} (1s or more: ${m.long}, longest ${m.longest}s)`,`mean run between pauses ${m.run}s`];
+  if(w&&m.span>=3) parts.push(`speech rate ${Math.round(w/(m.span/60))} wpm, articulation rate ${Math.round(w/(Math.max(m.speech,1)/60))} wpm`);
+  if(m.pitch!=null) parts.push(`pitch range ${m.pitch} semitones (10th-90th percentile, median ${m.f0} Hz)`);
+  if(m.quiet) parts.push("recording is quiet");
+  return (m.src==="audio"?"Measured from the audio recording: ":"Timing from live speech recognition (approximate): ")+parts.join("; ");
+}
+function chips(m){
+  if(!m) return ""; if(!m.heard) return `<div class="chips"><span>No speech detected</span></div>`;
+  const c=[`Pauses ≥1s: ${m.long}`,`Longest pause: ${m.longest}s`,`Run: ${m.run}s`,`Speaking: ${m.speech}s`];
+  if(m.pitch!=null) c.push(`Intonation range: ${m.pitch} st`);
+  return `<div class="chips">${c.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`;
+}
+function player(a,k){
+  if(!a.rec) return "";
+  return `<audio controls preload="metadata" src="${a.rec.url}"></audio><a class="small" href="${a.rec.url}" download="aispeak-answer-${k+1}.${a.rec.ext}">Download recording</a>`;
+}
+
 // ---------------- state ----------------
-const st = {view:"home", exam:null, steps:[], i:0, phase:"intro", answers:[], left:0, total:0, timer:null, dict:null, tts:null, sample:null, live:"", partial:"", result:null, error:""};
+const st = {view:"home", exam:null, steps:[], i:0, phase:"intro", answers:[], left:0, total:0, timer:null, dict:null, tts:null, sample:null, live:"", partial:"", ev:[], recFail:false, result:null, error:""};
 const caps = Promise.all(["dictation","tts","sample"].map(n=>window.claude?claude.use(n).catch(()=>null):Promise.resolve(null)));
 caps.then(([d,t,s])=>{st.dict=d;st.tts=t;st.sample=s;
-  if(d){d.onPartial(({text})=>{st.partial=text;showLive();});d.onFinal(({text})=>{st.live=(st.live+" "+text).trim();st.partial="";showLive();});}
+  if(d){const mark=()=>{if(st.phase==="speak")st.ev.push((Date.now()-st.t0)/1000);};d.onPartial(({text})=>{st.partial=text;mark();showLive();});d.onFinal(({text})=>{st.live=(st.live+" "+text).trim();st.partial="";showLive();});}
   render();});
 
 function clearTimer(){ if(st.timer){clearInterval(st.timer);st.timer=null;} }
@@ -250,7 +335,8 @@ function enterStep(){
   else { st.phase="ready"; render(); }
 }
 function startAnswer(){
-  const s=st.steps[st.i]; clearTimer(); st.live=""; st.partial=""; st.phase="speak"; st.t0=Date.now();
+  const s=st.steps[st.i]; clearTimer(); st.live=""; st.partial=""; st.ev=[]; st.phase="speak"; st.t0=Date.now();
+  if(REC.ok&&!st.recFail){ recStart().catch(e=>{ st.recFail=true; REC.cur=null; st.error="Recording did not start ("+(e&&e.name||"error")+"). Allow the microphone, or your answers will be judged from text only."; render(); }); }
   if(st.dict){ st.dict.start().catch(e=>{ st.dictFail=true; st.error=e&&e.code==="not_granted"?"Microphone not allowed. Type your answers instead.":"Speech recognition did not start. You can type your answer."; render(); }); }
   render(); startTimer(s.speak,finishAnswer);
 }
@@ -258,12 +344,15 @@ async function finishAnswer(){
   if(st.phase!=="speak") return;
   const typedEl=$("#typed"), typedVal=typedEl?typedEl.value:"";
   clearTimer(); st.phase="saving"; render();
+  const recP=recStop().catch(()=>null);
   if(st.dict && !st.dictFail){ try{ await st.dict.stop(); }catch(e){} }
+  const rec=await recP;
   const typed={value:typedVal}; const s=st.steps[st.i];
   const text=(st.dict&&!st.dictFail?(st.live+" "+st.partial):(typed?typed.value:"")).trim();
-  st.answers.push({s,text,secs:(Date.now()-st.t0)/1000,src:st.dict&&!st.dictFail?"speech":"typed"});
+  const secs=(Date.now()-st.t0)/1000, viaDict=st.dict&&!st.dictFail;
+  st.answers.push({s,text,secs,src:rec?(viaDict?"recording + speech recognition":"recording, transcript typed later"):viaDict?"speech":"typed",rec,m:rec?rec.m:viaDict?measureEvents(st.ev,secs):null});
   st.i++;
-  if(st.i>=st.steps.length){ st.view="review"; render(); return; }
+  if(st.i>=st.steps.length){ recClose(); st.view="review"; render(); return; }
   if(st.steps[st.i].part!==s.part){ st.phase="intro"; render(); } else enterStep();
 }
 function speakQ(){ const s=st.steps[st.i]; if(st.tts) st.tts.speak(stepText(s).replace(/\n/g,". "),{language:"en"}).catch(()=>{}); }
@@ -273,9 +362,13 @@ async function score(){
   st.view="scoring"; st.error=""; render();
   const isI=st.exam==="ielts", scale=isI?"whole band 0-9":"integer 0-75";
   const ans=st.answers.map((a,k)=>{const w=a.text?a.text.split(/\s+/).length:0, m=a.secs/60;
-    return `<answer id="${k}">\nPart: ${PARTS[a.s.part].t} (targets ${PARTS[a.s.part].f})\nQuestion:\n${stepText(a.s)}\nTime allowed ${a.s.speak}s, spoke ${Math.round(a.secs)}s, ${w} words, ${m?Math.round(w/m):0} wpm, source: ${a.src}\nTranscript: ${a.text||"(nothing recognised)"}\n</answer>`;}).join("\n");
+    return `<answer id="${k}">\nPart: ${PARTS[a.s.part].t} (targets ${PARTS[a.s.part].f})\nQuestion:\n${stepText(a.s)}\nTime allowed ${a.s.speak}s, answer lasted ${Math.round(a.secs)}s, ${w} words, source: ${a.src}\n${audioLine(a)}\nTranscript: ${a.text||"(nothing recognised)"}\n</answer>`;}).join("\n");
   const prompt=`You are a certified, well-calibrated speaking examiner for IELTS and Uzbekistan's CEFR Multilevel exam. Score this mock test strictly against the rubric. Do not inflate scores.
-Transcripts come from automatic speech recognition (or were typed), not audio: ASR drops fillers and may garble words, so treat odd words as likely recognition errors. Judge pronunciation only from indirect evidence and say so. Use the timing data for fluency (natural speech is about 100-160 wpm; very short answers lower fluency). Quote the candidate's words. Write feedback in simple English a B1 learner understands, addressed as "you".
+Each answer was spoken aloud. Where it says "Measured from the audio recording", the numbers come from signal analysis of the candidate's own recording (silence detection and pitch tracking), and the transcript is speech recognition of that same speech. Use them like this:
+- Fluency: base it mainly on the measured pauses, mean run between pauses and speech rate. As a rough guide for learners, frequent pauses of 1s or more (more than about 3 per minute), runs under about 1.5s, or speech rate under about 90 wpm point to hesitant speech; runs over about 3s with few long pauses and 120-160 wpm point to fluent speech. A long "first sound" delay shows slow starts. Very short speaking spans lower fluency and coherence.
+- Pronunciation: use pitch range for intonation (under about 4 semitones sounds flat or monotone, 6-12 is lively and natural) and the pause pattern for chunking and rhythm. Words the recogniser garbled or replaced with odd words are likely unclear sounds: point them out as possible pronunciation problems. Individual vowel and consonant sounds were not heard directly, so say that this part is estimated.
+- Lexis and grammar: judge from the transcript. ASR drops fillers ("um", "er") and may garble words, so do not penalise grammar for odd recognised words.
+If an answer has no audio measurements, judge timing from the stated seconds and words only. Quote the candidate's words. Write feedback in simple English a B1 learner understands, addressed as "you".
 
 <rubric>
 ${RUBRIC[st.exam]}
@@ -329,7 +422,7 @@ function cue(s){
 function render(){
   const app=$("#app"), E=st.exam, err=st.error?`<p class="err">${esc(st.error)}</p>`:"";
   if(st.view==="home"){
-    app.innerHTML=`<div class="card"><div class="crest"><i></i>O'zbekiston · United Kingdom<b></b></div><h1>Speak like a scholar of Samarkand, score like a Cambridge examiner</h1><p class="muted">A full mock test with real exam timing. Speak your answers, then Claude scores fluency and coherence, vocabulary, grammar and pronunciation, with feedback on every answer.</p>
+    app.innerHTML=`<div class="card"><div class="crest"><i></i>O'zbekiston · United Kingdom<b></b></div><h1>Speak like a scholar of Samarkand, score like a Cambridge examiner</h1><p class="muted">A full mock test with real exam timing. Your spoken answers are recorded and measured for pauses, pace and intonation, then Claude scores fluency and coherence, vocabulary, grammar and pronunciation, with feedback on every answer.</p>
     ${st.dict?"":`<p class="small muted">Speech recognition isn't available in this browser, so you'll type your answers. For speaking, open this site in Chrome or Edge.</p>`}</div>
     <div class="exams"><button class="exam card" data-x="ielts"><b>IELTS Speaking</b><span class="muted">Part 1 interview, Part 2 cue card, Part 3 discussion. Bands 0 to 9.</span><span style="color:var(--blue)">Start IELTS mock →</span></button>
     <button class="exam card" data-x="cefr"><b>CEFR Multilevel Speaking</b><span class="muted">Parts 1.1, 1.2, 2 and 3, from A2 to C1. Score 0 to 75 and a CEFR level.</span><span style="color:var(--blue)">Start CEFR mock →</span></button></div>
@@ -343,13 +436,14 @@ function render(){
       app.innerHTML=`<div class="card"><span class="muted small">${n}</span><h2>${esc(P.t)}</h2><p>${esc(P.i)}</p><div class="row"><button class="go" id="go">Start this part</button></div></div>`;
       $("#go").onclick=enterStep; return;
     }
-    const speaking=st.phase==="speak", useDict=st.dict&&!st.dictFail;
+    const speaking=st.phase==="speak", useDict=st.dict&&!st.dictFail, recOn=REC.ok&&!st.recFail;
     app.innerHTML=`<div class="card"><div class="row spread"><span class="muted small">${esc(P.t)} · ${n}</span>${st.tts?`<button id="listen">🔊 Listen</button>`:""}</div>${cue(s)}</div>
     <div class="card">${err}
       ${st.phase==="prep"?`<div class="clock">${ring(false)}<div><h3>Preparation</h3><p class="muted small">Plan your answer. You can make notes.</p></div></div><textarea rows="3" placeholder="Notes (not scored)"></textarea><div class="row"><button id="skip">I'm ready</button></div>`:""}
-      ${st.phase==="ready"?`<div class="clock">${ring(false)}<div><h3>Ready when you are</h3><p class="muted small">You have ${fmt(s.speak)} to answer. The timer starts when you press the button.</p></div></div><div class="row"><button class="go" id="start">${useDict?"🎙️ Start answering":"Start answering"}</button></div>`:""}
-      ${speaking?`<div class="clock">${ring(true)}<div>${useDict?`<span class="live-dot">● Listening</span>`:`<b>Type your answer</b>`}<p class="muted small">Stops automatically when time is up.</p></div></div>
-        ${useDict?`<div class="transcript" id="live">Start speaking…</div>`:`<textarea id="typed" rows="5" placeholder="Type what you would say"></textarea>`}
+      ${st.phase==="ready"?`<div class="clock">${ring(false)}<div><h3>Ready when you are</h3><p class="muted small">You have ${fmt(s.speak)} to answer. The timer starts when you press the button.</p></div></div><div class="row"><button class="go" id="start">${useDict||recOn?"🎙️ Start answering":"Start answering"}</button></div>`:""}
+      ${speaking?`<div class="clock">${ring(true)}<div>${recOn?`<span class="live-dot">● Recording</span>`:useDict?`<span class="live-dot">● Listening</span>`:`<b>Type your answer</b>`}<p class="muted small">Stops automatically when time is up.</p></div></div>
+        ${recOn?`<div class="meter" aria-hidden="true"><i id="lvl"></i></div>`:""}
+        ${useDict?`<div class="transcript" id="live">Start speaking…</div>`:recOn?`<p class="small muted">This browser can't turn speech into text. After the test, listen to each recording and type what you said.</p>`:`<textarea id="typed" rows="5" placeholder="Type what you would say"></textarea>`}
         <div class="row"><button class="stop" id="done">I've finished</button></div>`:""}
       ${st.phase==="saving"?`<p>Saving your answer…</p>`:""}
     </div>`;
@@ -362,12 +456,13 @@ function render(){
   }
   if(st.view==="review"||st.view==="scoring"){
     const busy=st.view==="scoring";
-    app.innerHTML=`<div class="card"><h1>Review your answers</h1><p class="muted">Fix only words the speech recognition got wrong. Changing your grammar here makes the score less accurate.</p>${err}
+    app.innerHTML=`<div class="card"><h1>Review your answers</h1><p class="muted">${st.answers.some(a=>a.rec)?"Your answers were recorded. Listen to each one, and fix only words the speech recognition got wrong. Pauses, speaking time and intonation were measured from the recordings and go to the examiner with your words.":"Fix only words the speech recognition got wrong. Changing your grammar here makes the score less accurate."}</p>${err}
       <div class="row"><button class="go" id="score" ${busy?"disabled":""}>${busy?"Scoring… this can take a minute":(st.sample?"Get my score":"Claude'da baholash →")}</button></div></div>
-      ${st.answers.map((a,k)=>`<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)} · spoke ${fmt(a.secs)} of ${fmt(a.s.speak)}</span><b>${esc(a.s.q)}</b><textarea rows="3" data-i="${k}" ${busy?"disabled":""} placeholder="Nothing recognised. Type what you said.">${esc(a.text)}</textarea></div>`).join("")}`;
+      ${st.answers.map((a,k)=>`<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)} · spoke ${fmt(a.secs)} of ${fmt(a.s.speak)}</span><b>${esc(a.s.q)}</b>${player(a,k)}${chips(a.m)}<textarea rows="3" data-i="${k}" ${busy?"disabled":""} placeholder="Nothing recognised. Type what you said.">${esc(a.text)}</textarea></div>`).join("")}`;
     if(st.handed&&!busy){
       $("#score").insertAdjacentHTML("afterend",`<div class="uz" style="display:grid;gap:8px;margin-top:6px"><b>Claude yangi oynada ochildi</b>
         <span>Javoblaringiz u yerga yozib qo'yilgan. Faqat <b>yuborish</b> (↑) tugmasini bosing, Claude ball va izoh yozib beradi.</span>
+        ${st.answers.some(a=>a.rec)?`<span class="small">Ovozingiz shu sahifada yozib olindi va o'lchandi: pauzalar, gapirish tezligi va intonatsiya. Claude audio faylni o'zi tinglay olmaydi, shuning uchun bu o'lchovlar matn bilan birga unga yuborildi. Yozuvlarni pastda tinglashingiz va yuklab olishingiz mumkin.</span>`:""}
         <span class="small">Oyna ochilmagan bo'lsa yoki matn bo'sh bo'lsa: matn nusxalangan, claude.ai'da Ctrl+V bosing. <button id="again2">Qayta ochish</button></span></div>`);
       $("#again2").onclick=()=>{window.open("https://claude.ai/new?q="+encodeURIComponent(st.lastPrompt),"_blank");navigator.clipboard&&navigator.clipboard.writeText(st.lastPrompt).catch(()=>{});};
     }
@@ -382,10 +477,10 @@ function render(){
     <div class="crit">${R.crit.map(c=>`<div class="card"><div class="row spread"><h3>${esc(CRIT.find(x=>x[0]===c.key)[1])}</h3><span class="score">${isI?"Band "+c.score:c.score+"/75 · "+levelOf(c.score)}</span></div><div class="bar"><i style="width:${c.score/R.max*100}%"></i></div>
       ${c.strengths?`<p><b>Strengths:</b> ${esc(c.strengths)}</p>`:""}${c.weaknesses?`<p><b>To work on:</b> ${esc(c.weaknesses)}</p>`:""}
       ${(c.tips||[]).length?`<ul>${c.tips.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:""}
-      ${c.key==="pronunciation"?`<p class="small muted">Estimated from the transcript and timing, not from your voice, so treat it as a rough guide.</p>`:""}</div>`).join("")}</div>
+      ${c.key==="pronunciation"?`<p class="small muted">${st.answers.some(a=>a.rec)?"Intonation and pauses were measured from your recordings. Individual sounds were judged from the transcript, so treat that part as a rough guide.":"Estimated from the transcript and timing, not from your voice, so treat it as a rough guide."}</p>`:""}</div>`).join("")}</div>
     <div class="card"><h2>Your next steps</h2><ol>${(R.next_steps||[]).map(s=>`<li>${esc(s)}</li>`).join("")}</ol></div>
     <h2>Answer by answer</h2>
-    ${st.answers.map((a,k)=>{const f=(R.answers||[]).find(x=>Number(x.id)===k)||{};return `<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)}</span><b>${esc(a.s.q)}</b><blockquote>${a.text?esc(a.text):"<em>No answer recorded.</em>"}</blockquote>
+    ${st.answers.map((a,k)=>{const f=(R.answers||[]).find(x=>Number(x.id)===k)||{};return `<div class="card"><span class="muted small">${esc(PARTS[a.s.part].t)}</span><b>${esc(a.s.q)}</b>${player(a,k)}${chips(a.m)}<blockquote>${a.text?esc(a.text):"<em>No answer recorded.</em>"}</blockquote>
       ${f.comment?`<p>${esc(f.comment)}</p>`:""}
       ${(f.corrections||[]).length?`<div class="fix">${f.corrections.map(c=>`<span class="w">${esc(c.original)}</span><span class="r">${esc(c.corrected)}</span><span class="n">${esc(c.note)}</span>`).join("")}</div>`:""}
       ${f.better?`<details><summary>See a stronger version</summary><p>${esc(f.better)}</p></details>`:""}</div>`;}).join("")}
